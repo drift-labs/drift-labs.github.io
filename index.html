@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>drift-scan - find the API calls in your code that are about to break</title>
+<meta name="description" content="API providers publish retirement dates. drift-scan finds the call sites in your code that are about to break. Runs on your machine, uploads nothing, changes nothing.">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff; --fg: #1a1a1a; --muted: #5c5c5c; --rule: #e0e0e0;
+  --code-bg: #f6f6f4; --accent: #8a4b12;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14140f; --fg: #e8e6df; --muted: #a09a8c; --rule: #2e2c26;
+    --code-bg: #1c1b16; --accent: #C77F3A;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0 auto; padding: 2.5rem 1.25rem 5rem; max-width: 46rem;
+  background: var(--bg); color: var(--fg);
+  font: 16px/1.65 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+        Helvetica, Arial, sans-serif;
+}
+h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 .5rem; letter-spacing: -.01em; }
+h2 { font-size: 1.05rem; margin: 2.75rem 0 .75rem; letter-spacing: .02em;
+     text-transform: uppercase; color: var(--muted); font-weight: 600; }
+p { margin: 0 0 1rem; }
+.lede { font-size: 1.15rem; color: var(--fg); margin-bottom: 1.75rem; }
+code, pre { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
+             "Liberation Mono", monospace; }
+pre {
+  background: var(--code-bg); border: 1px solid var(--rule); border-radius: 6px;
+  padding: 1rem; overflow-x: auto; font-size: .82rem; line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+}
+pre.install { font-size: .95rem; padding: 1.1rem 1rem; }
+ul { padding-left: 1.15rem; margin: 0 0 1rem; }
+li { margin-bottom: .4rem; }
+.no { list-style: none; padding-left: 0; }
+.no li::before { content: "\2014\00a0"; color: var(--accent); }
+footer { margin-top: 3.5rem; padding-top: 1.5rem; border-top: 1px solid var(--rule);
+          color: var(--muted); font-size: .9rem; }
+a { color: var(--accent); }
+.muted { color: var(--muted); }
+</style>
+</head>
+<body>
+
+<h1>drift-scan</h1>
+
+<p class="lede">API providers publish retirement dates. <strong>drift-scan</strong>
+finds the call sites in your code that are about to break.</p>
+
+<pre class="install">uvx drift-scan https://github.com/OWNER/NAME</pre>
+
+<p class="muted">Also takes a local path. Requires Python 3.12+ and, for URLs,
+<code>git</code>. Exit codes: <code>0</code> nothing found, <code>1</code> exposure
+found, <code>2</code> error - so it works as a CI gate with no further wiring.</p>
+
+<h2>What it looks like</h2>
+
+<p>A real scan of a real repository. Nothing here is mocked up.</p>
+
+<pre>drift exposure - drift-labs/drift-fork-rehearsal
+  https://github.com/drift-labs/drift-fork-rehearsal.git @ a5361faeecf5
+  scanned in 0.8s | providers: anthropic, openai, stripe
+
+EXPOSURE (1)
+  DEPRECATION gpt-5.2-chat-latest - gpt-5.2-chat-latest - Shutdown date: Aug 10, 2026 - Recommended replacement: gpt-5.6-sol | 14d left
+      summarise.py:15  openai.chat.completions.create [direct] conf=1.0
+
+NO EXPOSURE (153) - anthropic 19, openai 134 - no matching call sites (--verbose to list)
+
+COVERAGE
+      python: 100.0% (2/2; skipped none)
+      typescript: 0.0% (0/0; skipped none)
+      (other): 0.0% (0/2; skipped unsupported_language=2)
+      29 path(s) under vendored or ignored directories were excluded from the totals above, not skipped within them
+
+LIMITATIONS (generated)
+      - cross-file constants and values imported from other modules
+      - names bound to more than one literal at one level of the scope chain — drift refuses to guess which one reaches the call, and discloses the site instead
+      - attributes defined in a base class, a mixin, or a metaclass (inheritance is not followed)
+      - f-strings, template literals containing substitutions, and strings built by concatenation or .format
+      - values read from config files (yaml/json/toml/.env) at runtime
+      - dataflow beyond the scope chain (chained reassignment, function returns, comprehensions)
+      - options-object spreads beyond a single variable
+      - endpoint route -&gt; SDK symbol mapping (only exact symbol matches; ADR 0007)
+      - files in unsupported languages were skipped (see coverage)
+
+SUMMARY: 1 site(s) across 1 change(s); highest severity DEPRECATION; soonest sunset in 14d
+
+Change data: 154 retirement(s), generated 2026-07-27 (0 day(s) ago).
+Scanned in 0.9s. drift-scan only reads. It cannot patch, fork, or open a pull request; the full tool proposes a change and a human decides.</pre>
+
+<h2>What it does not do</h2>
+
+<ul class="no">
+  <li>It does not modify your code. There is no patcher, no fork, no pull request.</li>
+  <li>It does not upload anything. No telemetry, no analytics, no phoning home.</li>
+  <li>It does not need an account, a signup, or access to your repository.</li>
+  <li>It does not need an API key, and it never spends your money on a model.</li>
+  <li>It has no server. There is nothing to be down, and nothing to be breached.</li>
+</ul>
+
+<p>The change data ships inside the package, so the scan runs entirely on your
+machine. Every run prints how old that data is, because a clean result is only as
+current as the retirements it knew about.</p>
+
+<h2>The rest of drift</h2>
+
+<p><strong>drift-scan is the read-only half.</strong> The full tool watches the
+providers, classifies each change once, patches the call sites it is confident
+about, verifies the patch mechanically, and opens a <em>draft</em> pull request
+that a human reads and decides on. Nothing auto-applies. Nothing is ever merged
+by drift.</p>
+
+<p>Here is one it opened, on a repository the operator does not own:
+<a href="https://github.com/bytedance/MMLongCite/pull/1">bytedance/MMLongCite #1</a>. It carries the provider's own
+retirement notice as evidence, states the verification tier the patch reached,
+and it is a draft — because the decision is the maintainer's, not the tool's.</p>
+
+<h2>What it cannot see</h2>
+
+<p>This list is generated from the extractor's own declarations, not written by
+hand, so it cannot quietly fall out of step with the code:</p>
+
+<ul>
+      <li>cross-file constants and values imported from other modules</li>
+      <li>names bound to more than one literal at one level of the scope chain — drift refuses to guess which one reaches the call, and discloses the site instead</li>
+      <li>attributes defined in a base class, a mixin, or a metaclass (inheritance is not followed)</li>
+      <li>f-strings, template literals containing substitutions, and strings built by concatenation or .format</li>
+      <li>values read from config files (yaml/json/toml/.env) at runtime</li>
+      <li>dataflow beyond the scope chain (chained reassignment, function returns, comprehensions)</li>
+      <li>options-object spreads beyond a single variable</li>
+      <li>endpoint route -&gt; SDK symbol mapping (only exact symbol matches; ADR 0007)</li>
+</ul>
+
+<p>Every run also prints its parse coverage per language and discloses the call
+sites it found but refused to resolve. A clean result should be legible as a real
+check rather than an empty one.</p>
+
+<footer>
+<a href="https://github.com/princeanozie25-web/drift">Source, licence and issues on GitHub</a>
+</footer>
+
+</body>
+</html>
